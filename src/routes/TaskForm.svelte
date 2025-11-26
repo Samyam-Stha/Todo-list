@@ -1,21 +1,42 @@
 <script>
-	import { createEventDispatcher } from "svelte";
+	import { createEventDispatcher, onMount } from "svelte";
 
 	export let today;
+	export let editTask = null; 
+
+	const dispatch = createEventDispatcher();
+
 
 	let taskName = "";
 	let description = "";
 	let deadline = "";
+	let isComplete = false; 
 
-	const dispatch = createEventDispatcher();
+
+	$: if (editTask) {
+		taskName = editTask.taskName;
+		description = editTask.description;
+		deadline = editTask.deadline;
+		isComplete = editTask.status === "Complete";
+	}
 
 	function submitForm(e) {
 		e.preventDefault();
-		dispatch("addTask", { taskName, description, deadline });
 
-		taskName = "";
-		description = "";
-		deadline = "";
+		const status = isComplete ? "Complete" : "Pending";
+
+		const taskData = editTask
+			? { id: editTask.id, taskName, description, deadline, status }
+			: { taskName, description, deadline, status };
+
+		dispatch("addTask", taskData);
+
+		if (!editTask) {
+			taskName = "";
+			description = "";
+			deadline = "";
+			isComplete = false;
+		}
 	}
 
 	function closeForm() {
@@ -26,15 +47,21 @@
 <div class="overlay">
 	<div class="box">
 		<form on:submit={submitForm}>
-			<h2>Create Task</h2>
+			<h2>{editTask ? "Modify Task" : "Create Task"}</h2>
+
 			<input type="text" placeholder="Task Name" bind:value={taskName} required />
 			<textarea placeholder="Description" rows="4" bind:value={description}></textarea>
 
 			<label for="deadline">Deadline</label>
 			<input type="date" min={today} bind:value={deadline} required name="deadline" />
 
+			<label class="checkbox-label">
+				<input type="checkbox" bind:checked={isComplete} />
+				Mark Complete
+			</label>
+
 			<div class="actions">
-				<button type="submit">Submit</button>
+				<button type="submit">{editTask ? "Update" : "Submit"}</button>
 				<button type="button" on:click={closeForm}>Close</button>
 			</div>
 		</form>
@@ -49,6 +76,7 @@
 		display: flex;
 		justify-content: center;
 		align-items: center;
+		z-index: 10;
 	}
 
 	.box {
@@ -63,9 +91,44 @@
 		flex-direction: column;
 		gap: 15px;
 	}
+
+	input[type="text"],
+	textarea,
+	input[type="date"] {
+		padding: 8px;
+		border: 1px solid #ccc;
+		border-radius: 6px;
+		width: 100%;
+		box-sizing: border-box;
+	}
+
+	.checkbox-label {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-weight: 500;
+	}
+
 	.actions {
 		display: flex;
 		gap: 10px;
 		justify-content: flex-end;
+	}
+
+	button {
+		padding: 6px 12px;
+		border: none;
+		border-radius: 6px;
+		cursor: pointer;
+	}
+
+	button[type="submit"] {
+		background-color: #008cff;
+		color: white;
+	}
+
+	button[type="button"] {
+		background-color: #ccc;
+		color: black;
 	}
 </style>

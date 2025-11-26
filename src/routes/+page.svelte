@@ -7,21 +7,18 @@
 	let showForm = false;
 	let todos = [];
 	let selectedTodo = null;
+	let editingTask = null; 
 
 	let today = new Date().toISOString().split("T")[0];
 	let db = null;
 
+	
 	onMount(() => {
 		const request = indexedDB.open("TestDB", 1);
 
 		request.onupgradeneeded = (e) => {
 			const db = e.target.result;
-			
-				db.createObjectStore("tasks", {
-					keyPath: "id",
-					autoIncrement: true
-				});
-		
+			db.createObjectStore("tasks", { keyPath: "id", autoIncrement: true });
 		};
 
 		request.onsuccess = (e) => {
@@ -29,11 +26,10 @@
 			loadData();
 		};
 
-		request.onerror = (e) => {
-			console.error("DB open error:", e.target.error);
-		};
+		request.onerror = (e) => console.error("DB open error:", e.target.error);
 	});
 
+	
 	function loadData() {
 		if (!db) return;
 		const tx = db.transaction("tasks", "readonly");
@@ -45,28 +41,56 @@
 		};
 	}
 
-	function handleAddTask(event) {
-		const { taskName, description, deadline } = event.detail;
+function modifyTask(event) {
+	editingTask = event.detail;
+	showForm = true;
+}
 
+
+	function handleAddTask(event) {
+		const { id, taskName, description, deadline, status } = event.detail;
 		const tx = db.transaction("tasks", "readwrite");
 		const store = tx.objectStore("tasks");
-		store.add({ taskName, description, deadline, status:status||"Pending" });
 
-		tx.oncomplete = () => {
-			loadData();
-			showForm = false;
-		};
-		tx.onerror = (e) => console.error("Add error:", e.target.error);
+		if (id) {
+		
+			const req = store.get(id);
+			req.onsuccess = () => {
+				const task = req.result;
+				task.taskName = taskName;
+				task.description = description;
+				task.deadline = deadline;
+				task.status = status;
+
+				store.put(task);
+
+				tx.oncomplete = () => {
+					loadData();
+					showForm = false;
+					editingTask = null;
+				};
+			};
+		} else {
+			
+			store.add({ taskName, description, deadline, status: status || "Pending" });
+			tx.oncomplete = () => {
+				loadData();
+				showForm = false;
+			};
+		}
+
+		tx.onerror = (e) => console.error("Add/Update error:", e.target.error);
 	}
+
 
 	function handleSelectTodo(event) {
 		selectedTodo = event.detail;
 	}
 
+	
 	function handleDeleteTask(event) {
 		const id = event.detail;
 		const tx = db.transaction("tasks", "readwrite");
-
 		tx.objectStore("tasks").delete(id);
 
 		tx.oncomplete = () => {
@@ -75,66 +99,90 @@
 		};
 	}
 
-    function handleStatusChange(event){
-        let stats=event.details;
-        if(stats.status="Complete"){
-            
-        }
 
-    }
+	function handleStatusChange(event) {
+		const { id, status } = event.detail;
+		const tx = db.transaction("tasks", "readwrite");
+		const store = tx.objectStore("tasks");
+		const req = store.get(id);
+
+		req.onsuccess = () => {
+			const task = req.result;
+			task.status = status;
+			store.put(task);
+
+			tx.oncomplete = () => {
+				loadData();
+				if (selectedTodo?.id === id) selectedTodo = task;
+			};
+		};
+	}
 </script>
 
 <div class="container">
 	<div class="left-box">
-	<h2>Todo List</h2>
-    <button class="open-btn" on:click={() => (showForm = true)}>+ Create a new task</button>
+		<h2>Todo List</h2>
+		<button class="open-btn" on:click={() => { showForm = true; editingTask = null; }}>
+			+ Create a new task
+		</button>
 
-        <TaskList {todos} on:selectTodo={handleSelectTodo} />
-
-
+		<TaskList {todos} on:selectTodo={handleSelectTodo} />
 	</div>
-    <div class="right-box">
 
-        <TaskDetails {selectedTodo} on:deleteTask={handleDeleteTask} />
-    </div>
+	<div class="right-box">
+		<TaskDetails
+			{selectedTodo}
+			on:deleteTask={handleDeleteTask}
+			on:statusChange={handleStatusChange}
+			on:modifyTask={modifyTask}
+		/>
+	</div>
 </div>
 
 {#if showForm}
-	<TaskForm {today} on:addTask={handleAddTask} on:closeForm={() => (showForm = false)} />
+	<TaskForm
+		{today}
+		editTask={editingTask}
+		on:addTask={handleAddTask}
+		on:closeForm={() => {
+			showForm = false;
+			editingTask = null;
+		}}
+	/>
 {/if}
 
 <style>
+	* {
+		padding: 0;
+		margin: 0;
+		box-sizing: border-box;
+	}
 
-    *{
-        padding: 0;
-        margin: 0;
-        box-sizing: border-box;
-    }
 	.container {
 		display: flex;
 		padding: 20px;
 		gap: 20px;
-        width: 100%;
-        height: 100%;
-        justify-content: center;
-        border: 1px solid red;
+		width: 100%;
+		height: 100%;
+		justify-content: center;
 	}
 
 	.left-box {
-     flex: 70%;
+		flex: 70%;
 	}
-    .right-box{
-        flex: 30%;
-    }
+
+	.right-box {
+		flex: 30%;
+	}
+
 	.open-btn {
-        
-        text-align: left;
+		text-align: left;
 		padding: 10px;
 		width: 100%;
 		margin-bottom: 20px;
-        border-radius: 8px;
-        cursor: pointer;
-        box-shadow: 0 0 2px 2px rgba(0, 0, 0,0.1);
-        background-color: white;
+		border-radius: 8px;
+		cursor: pointer;
+		box-shadow: 0 0 2px 2px rgba(0, 0, 0, 0.1);
+		background-color: white;
 	}
 </style>

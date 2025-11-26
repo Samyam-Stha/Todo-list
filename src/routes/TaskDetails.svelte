@@ -1,9 +1,21 @@
 <script>
     export let selectedTodo = null;
     import { createEventDispatcher } from "svelte";
+
     const dispatch = createEventDispatcher();
 
-    function statusChange(e) {
+    function deleteTask(id) {
+        const ok = confirm("Are you sure you want to delete this task?");
+        if (!ok) return;
+
+        dispatch("deleteTask", id);
+    }
+
+    function modifyTask() {
+        dispatch("modifyTask", selectedTodo);
+    }
+
+  function statusChange(e) {
         const newStatus = e.target.checked ? "Complete" : "Pending";
 
         dispatch("statusChange", {
@@ -11,22 +23,18 @@
             status: newStatus
         });
     }
-
 </script>
 
 <section class="details">
     {#if selectedTodo}
         <h2>Task: {selectedTodo.taskName}</h2>
-
-        <label>
-            <input 
+     <input 
                 type="checkbox" 
                 checked={selectedTodo.status === "Complete"}
                 on:change={statusChange}
             />
             Mark Complete
-        </label>
-
+     
         <p>Description: {selectedTodo.description}</p>
         <p><strong>Deadline:</strong> {selectedTodo.deadline}</p>
 
